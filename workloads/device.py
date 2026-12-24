@@ -44,9 +44,12 @@ def torch_compile_unavailable(device: torch.device) -> str | None:
 
     A device type with no Inductor backend registered is not compiled for. Otherwise compiles
     ``x + 1`` once, and only a missing Triton counts; any other failure raises. CUDA is not
-    probed: the runner image must compile.
+    probed: the runner image must compile. The hpcc stack presents a ``cuda``-type device but
+    ships no Triton for Inductor, so it is probed like any other device.
     """
-    if device.type == "cuda":
+    from tileops._utils import is_hpcc
+
+    if device.type == "cuda" and not is_hpcc():
         return None
     from torch._inductor.codegen.common import get_scheduling_for_device, init_backend_registration
 
