@@ -1,0 +1,27 @@
+# tileops-mars 运行/测试依赖（单一事实源；精确版本为真机实测口径）
+#
+# 安装口径（离线真卡机）：pip install --no-index --find-links <wheel 目录> -r mars/requirements.txt
+# 本仓库自身：pip install --no-deps --no-build-isolation -e .
+#   （--no-deps：tilelang 由 mars 生态供包，不在公共索引；--no-build-isolation：离线）
+#
+# 注：torch / tilelang / apache-tvm-ffi 为 mars 生态构建产物（含 +mars/+hpcc 本地版本段），
+#     需由对应 mzyuan-metax/*-mars 源码构建或随附 wheel 提供；版本号中的 SDK 标识随构建环境。
+
+# --- 核心运行栈 ---
+torch==2.13.0+mars3.10.2.6
+tilelang==0.1.13+mars3.10.2.6
+apache-tvm-ffi==0.1.11+hpcc
+
+# --- 运行依赖 ---
+cloudpickle==3.1.3
+numpy==2.5.5
+psutil==7.2.2
+pyyaml==6.0.5
+tqdm==4.70.2
+typing_extensions==4.16.0
+torch_c_dlpack_ext==0.1.5
+z3-solver==4.15.4.0
+
+# --- 测试依赖 ---
+pytest==9.2.0
+einops==0.8.2
