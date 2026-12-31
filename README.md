@@ -1,106 +1,138 @@
 # tileops-mars
 
-## 1. 概述
+[中文版](README_CN.md)
 
-**TileOPs** 是 spec 驱动的 LLM 算子库：以 YAML spec 定义算子接口与 workload，配套 pytest
-测试与 roofline 基准。本仓是 TileOPs 的 **Mars HTHPCC（hpcc）源码移植版**：保持 spec 驱动的
-算子形态，设备路径经 tilelang hpcc 后端落地（hpcc 工具链：`htcc` 编译器），并已在真实 Mars
-GPU 上完成编译与功能验证。
+## 1. Overview
 
-> 上游源：[tile-ai/TileOPs](https://github.com/tile-ai/TileOPs)（MIT）。
+**TileOPs** is a spec-driven LLM operator library: YAML specs define operator interfaces and
+workloads, accompanied by pytest tests and roofline benchmarks. This repository is the
+**Mars HTHPCC (hpcc) source port** of TileOPs: it keeps the spec-driven operator shape, the
+device path lands on the tilelang hpcc backend (hpcc toolchain: the `htcc` compiler), and
+compilation plus functional verification have been completed on real Mars GPUs.
 
-**版本**：
+> Upstream: [tile-ai/TileOPs](https://github.com/tile-ai/TileOPs) (MIT).
 
-| 分支 | 上游版本 | 特性要点 |
+### Versions
+
+| Branch | Upstream version | Highlights |
 |---|---|---|
-| `main` | 0.1.0 | 唯一版本线：二元算术/归约（argreduce）算子套件真卡验证通过 |
+| `main` | 0.1.0 | Single version line: binary-arithmetic / reduction (argreduce) operator suite verified on real Mars GPUs |
 
-## 2. 特性
+> The version line and release identifiers (including the SDK version) live in
+> [AGENTS.md](AGENTS.md) and the git tags; this section records upstream versions only.
 
-**支持**：
-- spec 驱动的算子定义/测试/基准形态（YAML spec + pytest + roofline 基准）；
-- 运行栈：TileOPs → tilelang hpcc 后端（配对 [tilelang-mars](https://github.com/mzyuan-metax/tilelang-mars) 源码构建）→ HPCC SDK 工具链（`htcc`）→ Mars GPU；
-- 二元算术与归约（argreduce）算子套件真卡验证通过（覆盖率见第 3 节）；
-- 设备架构经 `hpccinfo` 自动探测；JIT 缓存可经 `TILELANG_CACHE_DIR` 隔离。
+## 2. Features
 
-**不支持 / 已知限制**：
-- 真卡验证面限于二元算术/归约套件；其余算子族为上游实现原样，未专项真卡验证（如实标注）；
-- 量化算子未专项验证/未基准（如实标注）；
-- 运行栈强依赖 tilelang-mars 与配对 `apache-tvm-ffi`，版本错配会引发 JIT/ABI 问题；
-- 调优（autotune）类 full 档用例依赖调优结果磁盘缓存，首跑/换构建行为见白名单机制（AGENTS.md）。
+**Supported**:
 
-## 3. 功能
+1. Spec-driven operator definition / test / benchmark shape (YAML spec + pytest + roofline benchmarks);
+2. Runtime stack: TileOPs → tilelang hpcc backend (paired with the
+   [tilelang-mars](https://github.com/mzyuan-metax/tilelang-mars) source build) → HPCC SDK
+   toolchain (`htcc`) → Mars GPU;
+3. Binary-arithmetic and reduction (argreduce) operator suites verified on real Mars GPUs
+   (coverage in Section 3);
+4. Device architecture auto-detected via `hpccinfo`; JIT cache isolatable via
+   `TILELANG_CACHE_DIR`.
 
-核心功能：spec 定义的算子经 tilelang hpcc 后端 JIT 编译执行（前向对拍 torch 参考）；
-算子测试套件与 roofline 基准随库提供；后端目标注册/派发 API 支撑多设备扩展。
+**Unsupported / known limitations**:
 
-**测试覆盖情况**（清单见 [mars/reports/](mars/reports/)，逐项数据与方法见
-[AGENTS.md](AGENTS.md) 第 6 节）：
+1. Real-card verification covers only the binary-arithmetic / reduction suites; the remaining
+   operator families are upstream implementations as-is, without dedicated real-card
+   verification (documented honestly);
+2. Quantization operators are not dedicatedly verified / benchmarked (documented honestly);
+3. The runtime stack strongly depends on tilelang-mars and the paired `apache-tvm-ffi`; a
+   version mismatch causes JIT/ABI issues;
+4. Autotune "full" cases rely on the on-disk autotune-result cache; first-run / rebuild
+   behavior follows the whitelist mechanism (see [AGENTS.md](AGENTS.md)).
 
-| 类别 | 结论 |
+## 3. Capabilities
+
+Core capabilities:
+
+1. Spec-defined operators are JIT-compiled and executed via the tilelang hpcc backend
+   (forward outputs compared against the torch reference);
+2. Operator test suites and roofline benchmarks ship with the library;
+3. Backend target registration / dispatch API supports multi-device extension.
+
+**Test coverage** (lists in [mars/reports/](mars/reports/); per-item data and methods in
+[AGENTS.md](AGENTS.md), Section 6):
+
+| Category | Conclusion |
 |---|---|
-| 算子 | binary_arith + argreduce 全 spec 面 **13/13** 真卡对拍通过（273 项用例） |
-| 函数 API | 公共 API **42/42** 名称可解析；注册/派发/manifest 契约测试 **111 项通过**；执行入口经真卡套件验证 |
+| Operators | binary_arith + argreduce full spec surface **13/13** verified on real cards (273 cases) |
+| Function APIs | Public API names **42/42** resolvable; registration / dispatch / manifest contract tests **111 passed**; execution entry verified via the real-card suite |
 
-## 4. 提示词
+## 4. Prompt
+
+Copy the prompt below to an AI agent (full version and constraints:
+[mars/PROMPT.md](mars/PROMPT.md)):
 
 ```text
-把 TileOPs 部署到 Mars HTHPCC 真卡机：venv 离线安装依赖（torch/tilelang 由 mars 生态
-wheel 提供），pip install --no-deps --no-build-isolation -e . 安装本仓；
-export HPCC_PATH 后运行 bash mars/tests/run_all.sh 一键验证（编译链冒烟 + 算子套件 + API 契约）。
+Deploy TileOPs on a Mars HTHPCC real-card machine: install dependencies into a venv offline
+(torch/tilelang are provided by mars-ecosystem wheels), install this repo with
+pip install --no-deps --no-build-isolation -e .; after exporting HPCC_PATH, run
+bash mars/tests/run_all.sh for one-click verification (compile-chain smoke + operator suite
++ API contracts).
 ```
 
-完整版与约束见 [mars/PROMPT.md](mars/PROMPT.md)。
+## 5. Build
 
-## 5. 编译
-
-前置条件：Python ≥ 3.12 venv + Mars 版 torch + tilelang-mars 源码构建 wheel + 配对
-`apache-tvm-ffi`（离线 `--no-index` 安装，见 Requirements 节）。
+Prerequisites: a Python ≥ 3.12 venv + mars-build torch + tilelang-mars source-build wheel +
+paired `apache-tvm-ffi` (installed offline with `--no-index`; see Section 8 Requirements).
 
 ```bash
 python3.12 -m venv ~/tileops-venv && source ~/tileops-venv/bin/activate
-./mars/scripts/install_deps.sh <wheel 目录>     # 或：pip install --no-deps --no-build-isolation -e .
+./mars/scripts/install_deps.sh <wheel-dir>     # or: pip install --no-deps --no-build-isolation -e .
 ```
 
-完整构建环境、依赖与实机注意事项见 [AGENTS.md](AGENTS.md)。
+> Full build environment, dependencies, and real-machine notes: see
+> [AGENTS.md](AGENTS.md).
 
-## 6. 验证
+## 6. Verification
 
 ```bash
 export HPCC_PATH=/opt/hpcc
 export LD_LIBRARY_PATH=$HPCC_PATH/ompi/lib:$HPCC_PATH/lib:$LD_LIBRARY_PATH
-bash mars/tests/run_all.sh        # 一键：编译链冒烟 + 算子套件 + API 契约（RUN_BENCH=1 追加 roofline 基准）
+bash mars/tests/run_all.sh        # one-click: compile-chain smoke + operator suite + API contracts (RUN_BENCH=1 adds roofline benchmarks)
 ```
 
-测试条件：Mars GPU 真卡（`CUDA_VISIBLE_DEVICES` 指定空闲卡，运行前 `ht-smi` 确认）；
-`LD_LIBRARY_PATH` 须含 SDK 的 MPI/运行库路径；`HPCC_PATH` 先于 import torch 生效。
+> Test conditions: real Mars GPU (pick an idle card via `CUDA_VISIBLE_DEVICES`; confirm with
+> `ht-smi` before running); `LD_LIBRARY_PATH` must include the SDK MPI/runtime library paths;
+> `HPCC_PATH` must be effective before importing torch.
 
-## 7. 运行
+## 7. Run (Demo)
 
-- 运行入口即算子测试套件与 Demo：spec 定义的算子经 tilelang hpcc 后端 JIT 编译执行；
-  最小可运行示例见 [mars/tests/test_compile_chain.py](mars/tests/test_compile_chain.py)。
-- 上游文档与 roofline 基准说明：见上游项目文档与 [AGENTS.md](AGENTS.md)。
-- 算子性能：roofline 基准面（argreduce）可选运行（`RUN_BENCH=1`），性能口径记录于
-  [AGENTS.md](AGENTS.md)。
+1. The run entry is the operator test suite and demo: spec-defined operators are JIT-compiled
+   and executed via the tilelang hpcc backend; a minimal runnable example lives in
+   [mars/tests/test_compile_chain.py](mars/tests/test_compile_chain.py);
+2. Upstream documentation and roofline-benchmark notes: see the upstream project docs and
+   [AGENTS.md](AGENTS.md);
+3. Operator performance: the roofline benchmark surface (argreduce) is optional
+   (`RUN_BENCH=1`); performance figures are recorded in [AGENTS.md](AGENTS.md).
 
 ## 8. Requirements
 
-- **硬件**：Mars GPU；
-- **软件门槛**：HTHPCC SDK ≥ 3.10.2.6（`HPCC_PATH`，默认 `/opt/hpcc`）；Linux x86_64；Python ≥ 3.12；
-- **关键依赖**（精确版本锁定在 [mars/requirements.txt](mars/requirements.txt)，安装脚本
-  [mars/scripts/install_deps.sh](mars/scripts/install_deps.sh)）：
+1. **Hardware**: Mars GPU;
+2. **Software baseline**: HTHPCC SDK ≥ 3.10.2.6 (`HPCC_PATH`, default `/opt/hpcc`);
+   Linux x86_64; Python ≥ 3.12;
+3. **Key dependencies** (exact versions locked in
+   [mars/requirements.txt](mars/requirements.txt); installer
+   [mars/scripts/install_deps.sh](mars/scripts/install_deps.sh)):
 
-| 依赖 | 版本 | 来源 |
+| Dependency | Version | Source |
 |---|---|---|
-| torch | 2.13.0（mars 构建） | [pytorch-mars](https://github.com/mzyuan-metax/pytorch-mars) |
-| tilelang | 0.1.13（hpcc 后端） | [tilelang-mars](https://github.com/mzyuan-metax/tilelang-mars) |
-| apache-tvm-ffi | 0.1.11（配对） | [tvm-ffi-mars](https://github.com/mzyuan-metax/tvm-ffi-mars) |
+| torch | 2.13.0 (mars build) | [pytorch-mars](https://github.com/mzyuan-metax/pytorch-mars) |
+| tilelang | 0.1.13 (hpcc backend) | [tilelang-mars](https://github.com/mzyuan-metax/tilelang-mars) |
+| apache-tvm-ffi | 0.1.11 (paired) | [tvm-ffi-mars](https://github.com/mzyuan-metax/tvm-ffi-mars) |
 
-## 9. Release 情况
+## 9. Releases
 
-各版本以 tag 发布（源码发布，`pip install -e .` 直装，不附预编译 wheel）；见
-[Releases](../../releases) 页。许可与引用：见 [LICENSE](LICENSE)（MIT）；若对您的研究有
-帮助，请引用原始工作（引用信息见上游仓库）。
+1. Each version is released as a git tag (source release; install directly with
+   `pip install -e .`; no prebuilt wheel attached) — see the
+   [Releases](https://github.com/mzyuan-metax/tileops-mars/releases) page; tag `v0.1.0` and
+   its Release are in place;
+2. License and citation: see [LICENSE](LICENSE) (MIT); if this work helps your research,
+   please cite the original work (citation info in the upstream repository).
 
 ## Disclaimer / 免责声明
 
